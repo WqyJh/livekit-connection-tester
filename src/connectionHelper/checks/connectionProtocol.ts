@@ -16,6 +16,7 @@ const TEST_DURATION = 10000;
 
 export class ConnectionProtocolCheck extends Checker {
   private bestStats?: ProtocolStats;
+  private allStats: { udp?: ProtocolStats; tcp?: ProtocolStats } = {};
 
   get description(): string {
     return 'Connection via UDP vs TCP';
@@ -24,7 +25,11 @@ export class ConnectionProtocolCheck extends Checker {
   async perform(): Promise<void> {
     const udpStats = await this.checkConnectionProtocol('udp');
     const tcpStats = await this.checkConnectionProtocol('tcp');
+    
+    // Store all stats for later access
+    this.allStats = { udp: udpStats, tcp: tcpStats };
     this.bestStats = udpStats;
+    
     // udp should is the better protocol typically. however, we'd prefer TCP when either of these conditions are true:
     // 1. the bandwidth limitation is worse on UDP by 500ms
     // 2. the packet loss is higher on UDP by 1%
@@ -40,7 +45,13 @@ export class ConnectionProtocolCheck extends Checker {
       this.appendMessage('best connection quality via udp');
     }
 
-    const stats = this.bestStats;
+    // Output detailed stats for both protocols
+    this.outputProtocolStats('UDP', udpStats);
+    this.outputProtocolStats('TCP', tcpStats);
+  }
+
+  private outputProtocolStats(protocolName: string, stats: ProtocolStats): void {
+    this.appendMessage(`\n=== ${protocolName} Connection Quality ===`);
     this.appendMessage(
       `upstream bitrate: ${(stats.bitrateTotal / stats.count / 1000 / 1000).toFixed(2)} mbps`,
     );
@@ -51,22 +62,33 @@ export class ConnectionProtocolCheck extends Checker {
       this.appendWarning(
         `packets lost: ${((stats.packetsLost / stats.packetsSent) * 100).toFixed(2)}%`,
       );
+    } else {
+      this.appendMessage('packets lost: 0%');
     }
+    
     if (stats.qualityLimitationDurations.bandwidth > 1) {
       this.appendWarning(
         `bandwidth limited ${((stats.qualityLimitationDurations.bandwidth / (TEST_DURATION / 1000)) * 100).toFixed(2)}%`,
       );
+    } else {
+      this.appendMessage('bandwidth limitation: none');
     }
+    
     if (stats.qualityLimitationDurations.cpu > 0) {
       this.appendWarning(
         `cpu limited ${((stats.qualityLimitationDurations.cpu / (TEST_DURATION / 1000)) * 100).toFixed(2)}%`,
       );
+    } else {
+      this.appendMessage('cpu limitation: none');
     }
   }
 
   getInfo(): CheckInfo {
     const info = super.getInfo();
-    info.data = this.bestStats;
+    info.data = {
+      bestProtocol: this.bestStats,
+      allProtocols: this.allStats,
+    };
     return info;
   }
 
