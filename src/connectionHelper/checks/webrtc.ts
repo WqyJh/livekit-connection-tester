@@ -15,11 +15,36 @@ export class WebRTCCheck extends Checker {
     error?: string;
   }> = [];
 
+  private manualCandidate?: RTCIceCandidate;
+
+  /**
+   * Set a manual candidate to test instead of collecting candidates automatically
+   */
+  public setManualCandidate(candidate: RTCIceCandidate): void {
+    this.manualCandidate = candidate;
+  }
+
   protected async perform(): Promise<void> {
     let hasTcp = false;
     let hasIpv4Udp = false;
     
-    // First, collect all candidates
+    // If manual candidate is set, test only that candidate
+    if (this.manualCandidate) {
+      this.appendMessage('Testing manual candidate...');
+      
+      // Reset test results
+      this.testResults = [];
+      
+      // Test the manual candidate with forced connection
+      await this.testManualCandidateDirectly(this.manualCandidate);
+      
+      // Generate test summary
+      this.appendTestSummary();
+      
+      return;
+    }
+    
+    // Otherwise, collect all candidates and test them
     const candidates = await this.collectCandidates();
     
     if (candidates.length === 0) {
@@ -369,6 +394,163 @@ export class WebRTCCheck extends Checker {
     }
     
     return iceServer;
+  }
+
+  private async testManualCandidateDirectly(candidate: RTCIceCandidate): Promise<void> {
+    const startTime = Date.now();
+    let success = false;
+    let errorMessage = '';
+    let testRoom: Room | null = null;
+
+    try {
+      // Disconnect current room if connected
+      await this.disconnect();
+      
+      // Create a new room instance for this test
+      testRoom = new Room(this.options.roomOptions);
+      
+      const candidateStr = `${candidate.protocol} ${candidate.address}:${candidate.port} ${candidate.type}`;
+      this.appendMessage(`Testing manual candidate: ${candidateStr}`);
+      
+      // Create a very restrictive RTCConfiguration to force specific behavior
+      let rtcConfig: RTCConfiguration;
+      
+      if (candidate.type === 'host') {
+        // For host candidates, completely disable external servers
+        rtcConfig = {
+          iceServers: [],
+          iceTransportPolicy: 'all',
+          iceCandidatePoolSize: 0,
+        };
+        this.appendMessage('Configured for host candidate testing (local network only)');
+      } else if (candidate.type === 'relay') {
+        // For relay candidates, only use TURN and force relay policy
+        const turnUrl = `turn:${candidate.address}:${candidate.port}?transport=${candidate.protocol}`;
+        rtcConfig = {
+          iceServers: [{ urls: [turnUrl] }],
+          iceTransportPolicy: 'relay', // This forces TURN usage only
+          iceCandidatePoolSize: 0,
+        };
+        this.appendMessage(`Configured for TURN candidate testing: ${turnUrl} (relay-only policy)`);
+      } else {
+        // For srflx/prflx candidates, use STUN server
+        const stunUrl = `stun:${candidate.address}:${candidate.port}`;
+        rtcConfig = {
+          iceServers: [{ urls: [stunUrl] }],
+          iceTransportPolicy: 'all',
+          iceCandidatePoolSize: 0,
+        };
+        this.appendMessage(`Configured for STUN candidate testing: ${stunUrl}`);
+      }
+
+      const connectOptions = {
+        ...this.connectOptions,
+        rtcConfig,
+      };
+      
+      // Monitor ICE candidates to see what's actually being generated
+      let candidatesFound: string[] = [];
+      let exactTargetFound = false;
+      
+      testRoom.on('signalConnected', () => {
+        const prevTrickle = testRoom!.engine.client.onTrickle;
+        testRoom!.engine.client.onTrickle = (sd, target) => {
+          if (sd.candidate) {
+            const receivedCandidate = new RTCIceCandidate(sd);
+            const receivedStr = `${receivedCandidate.protocol} ${receivedCandidate.address}:${receivedCandidate.port} ${receivedCandidate.type}`;
+            candidatesFound.push(receivedStr);
+            
+            this.appendMessage(`ICE candidate generated: ${receivedStr}`);
+            
+            // Check for exact match (address, port, AND protocol)
+            if (receivedCandidate.address === candidate.address && 
+                receivedCandidate.port === candidate.port &&
+                receivedCandidate.protocol === candidate.protocol &&
+                receivedCandidate.type === candidate.type) {
+              exactTargetFound = true;
+              this.appendMessage(`✅ Exact target candidate found: ${candidateStr}`);
+            }
+            // Check for address/port match but different protocol (this indicates a problem)
+            else if (receivedCandidate.address === candidate.address && 
+                     receivedCandidate.port === candidate.port &&
+                     receivedCandidate.protocol !== candidate.protocol) {
+              this.appendMessage(`⚠️ Same address/port but different protocol: expected ${candidate.protocol}, got ${receivedCandidate.protocol}`);
+            }
+          }
+          if (prevTrickle) {
+            prevTrickle(sd, target);
+          }
+        };
+      });
+      
+      // Test connection with this specific configuration
+      await testRoom.connect(this.url, this.token, connectOptions);
+      
+      const connectionTime = Date.now() - startTime;
+      
+      // Log all candidates that were found
+      this.appendMessage(`Total ICE candidates generated: ${candidatesFound.length}`);
+      
+      if (exactTargetFound) {
+        success = true;
+        this.appendMessage(`✅ Manual candidate test successful (${connectionTime}ms) - Exact target candidate was used`);
+      } else if (candidatesFound.length === 0) {
+        success = false;
+        errorMessage = 'No ICE candidates were generated during connection';
+        this.appendError(`❌ No ICE candidates generated - configuration may be too restrictive`);
+      } else {
+        // Check if we found the same address/port but different protocol
+        const sameAddressPort = candidatesFound.some(candStr => {
+          const parts = candStr.split(' ');
+          if (parts.length >= 2) {
+            const [protocol, addressPort] = parts;
+            const [address, port] = addressPort.split(':');
+            return address === candidate.address && 
+                   parseInt(port) === candidate.port && 
+                   protocol !== candidate.protocol;
+          }
+          return false;
+        });
+        
+        if (sameAddressPort) {
+          success = false;
+          errorMessage = `Target address/port ${candidate.address}:${candidate.port} does not support ${candidate.protocol?.toUpperCase() || 'UNKNOWN'} protocol`;
+          this.appendError(`❌ ${errorMessage}`);
+        } else if (candidate.type === 'host' && rtcConfig.iceServers!.length === 0) {
+          // For host candidates, if we connected without external servers but didn't find the exact candidate,
+          // it means the specified candidate is not available
+          success = false;
+          errorMessage = `Target host candidate ${candidateStr} is not available on this network`;
+          this.appendError(`❌ ${errorMessage}`);
+        } else {
+          success = false;
+          errorMessage = 'Connection succeeded but target candidate was not found';
+          this.appendError(`❌ Connection failed - target candidate was not found in ICE negotiation`);
+        }
+      }
+      
+    } catch (error) {
+      errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      this.appendError(`❌ Manual candidate failed to connect: ${errorMessage}`);
+    } finally {
+      // Clean up test room
+      if (testRoom) {
+        try {
+          await testRoom.disconnect();
+          await new Promise(resolve => setTimeout(resolve, 500));
+        } catch (e) {
+          // Ignore cleanup errors
+        }
+      }
+    }
+
+    // Record test result
+    this.testResults.push({
+      candidate,
+      success,
+      duration: Date.now() - startTime,
+      error: success ? undefined : errorMessage
+    });
   }
 }
 
