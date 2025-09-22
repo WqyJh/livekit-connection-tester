@@ -43,6 +43,8 @@ export class ReconnectCheck extends Checker {
     } else if (!reconnected || room.state !== ConnectionState.Connected) {
       this.appendWarning('reconnection is only possible in Redis-based configurations');
       throw new Error('Not able to reconnect');
+    } else {
+      this.appendMessage('Reconnected successfully');
     }
   }
 }
