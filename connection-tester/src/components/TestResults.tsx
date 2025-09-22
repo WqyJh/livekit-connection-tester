@@ -1,8 +1,9 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useRef } from 'react'
 import { CheckStatus } from 'livekit-client'
 import { TestResult } from './ConnectionTester'
+import { useExportReport } from '../hooks/useExportReport'
 
 interface TestResultsProps {
   results: TestResult[]
@@ -10,6 +11,9 @@ interface TestResultsProps {
 
 const TestResults: React.FC<TestResultsProps> = ({ results }) => {
   const [expandedResults, setExpandedResults] = useState<Set<number>>(new Set())
+  const [isExportingImage, setIsExportingImage] = useState(false)
+  const { exportAsImage } = useExportReport()
+  const testResultsRef = useRef<HTMLDivElement>(null)
 
   const toggleExpanded = (id: number) => {
     setExpandedResults(prev => {
@@ -127,19 +131,50 @@ const TestResults: React.FC<TestResultsProps> = ({ results }) => {
     URL.revokeObjectURL(url)
   }
 
+  const handleExportImage = async () => {
+    setIsExportingImage(true)
+    try {
+      await exportAsImage(results, testResultsRef)
+    } catch (error) {
+      console.error('Failed to export image:', error)
+      // You could add a toast notification here
+    } finally {
+      setIsExportingImage(false)
+    }
+  }
+
   return (
-    <div className="card">
+    <div className="card" ref={testResultsRef} data-testid="test-results">
       <div className="flex items-center justify-between mb-6">
         <h3 className="text-2xl font-semibold text-gray-900">Test Results</h3>
-        <button
-          onClick={exportResults}
-          className="text-sm text-primary-600 hover:text-primary-700 font-medium flex items-center"
-        >
-          <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-          </svg>
-          Export Results
-        </button>
+        <div className="flex items-center space-x-4" data-testid="export-buttons">
+          <button
+            onClick={exportResults}
+            className="text-sm text-primary-600 hover:text-primary-700 font-medium flex items-center"
+          >
+            <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Export JSON
+          </button>
+          <button
+            onClick={handleExportImage}
+            disabled={isExportingImage}
+            className="text-sm text-primary-600 hover:text-primary-700 font-medium flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isExportingImage ? (
+              <svg className="animate-spin w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+            ) : (
+              <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            )}
+            {isExportingImage ? 'Exporting...' : 'Export Image'}
+          </button>
+        </div>
       </div>
 
       {/* Overall Status */}
@@ -186,10 +221,12 @@ const TestResults: React.FC<TestResultsProps> = ({ results }) => {
           <div
             key={result.id}
             className={`border rounded-lg p-4 ${getStatusColor(result.status)}`}
+            data-testid="test-result-item"
           >
             <div 
               className="flex items-center justify-between cursor-pointer"
               onClick={() => toggleExpanded(result.id)}
+              data-testid="toggle-expanded"
             >
               <div className="flex items-center">
                 <div className="mr-3">
@@ -218,11 +255,11 @@ const TestResults: React.FC<TestResultsProps> = ({ results }) => {
             </div>
 
             {expandedResults.has(result.id) && (
-              <div className="mt-4 pt-4 border-t border-gray-200">
+              <div className="mt-4 pt-4 border-t border-gray-200" data-testid="test-details">
                 {result.logs.length > 0 && (
                   <div>
                     <h5 className="font-medium text-gray-900 mb-2">Detailed Logs:</h5>
-                    <div className="bg-gray-900 text-gray-100 p-3 rounded text-xs font-mono max-h-64 overflow-y-auto">
+                    <div className="bg-gray-900 text-gray-100 p-3 rounded text-xs font-mono">
                       {result.logs.map((log, index) => (
                         <div key={index} className={`mb-1 ${
                           log.level === 'error' ? 'text-red-400' :
