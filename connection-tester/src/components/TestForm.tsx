@@ -4,7 +4,7 @@ import React, { useState } from 'react'
 
 interface TestFormProps {
   onRunTests: (url: string, token: string) => void
-  onTestServerAddress: (url: string, token: string, serverAddress: string, port: number, protocol: 'UDP' | 'TCP') => void
+  onTestServerAddress: (url: string, token: string, serverAddress: string, port: number, protocol: 'UDP' | 'TCP' | 'TURN/UDP' | 'TURN/TLS') => void
   isRunning: boolean
   onClear: () => void
 }
@@ -14,7 +14,7 @@ const TestForm: React.FC<TestFormProps> = ({ onRunTests, onTestServerAddress, is
   const [token, setToken] = useState('')
   const [serverAddress, setServerAddress] = useState('')
   const [serverPort, setServerPort] = useState('')
-  const [serverProtocol, setServerProtocol] = useState<'UDP' | 'TCP'>('UDP')
+  const [serverProtocol, setServerProtocol] = useState<'UDP' | 'TCP' | 'TURN/UDP' | 'TURN/TLS'>('UDP')
   const [errors, setErrors] = useState<{ url?: string; token?: string; serverAddress?: string; serverPort?: string }>({})
 
   const validateForm = () => {
@@ -239,15 +239,17 @@ const TestForm: React.FC<TestFormProps> = ({ onRunTests, onTestServerAddress, is
             <select
               id="serverProtocol"
               value={serverProtocol}
-              onChange={(e) => setServerProtocol(e.target.value as 'UDP' | 'TCP')}
+              onChange={(e) => setServerProtocol(e.target.value as 'UDP' | 'TCP' | 'TURN/UDP' | 'TURN/TLS')}
               className="input-field"
               disabled={isRunning}
             >
               <option value="UDP">UDP</option>
               <option value="TCP">TCP</option>
+              <option value="TURN/UDP">TURN/UDP</option>
+              <option value="TURN/TLS">TURN/TLS</option>
             </select>
             <p className="mt-1 text-xs text-gray-500">
-              Choose the protocol to test for this server address
+              Choose the protocol to test for this server address. TURN protocols will use server-provided credentials.
             </p>
           </div>
 
