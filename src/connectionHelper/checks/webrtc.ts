@@ -168,7 +168,7 @@ export class WebRTCCheck extends Checker {
           }, 3000);
         })
         .catch((err) => {
-          this.appendWarning('Failed to connect for candidate collection: ' + err.message);
+          this.appendError('Failed to connect for candidate collection: ' + err.message);
           resolve(candidates);
         });
     });
