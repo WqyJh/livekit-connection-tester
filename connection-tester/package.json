@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:static": "NEXT_PUBLIC_BASE_PATH=/livekit-connection-tester next build && cd out && find . -name '*.html' -exec sed -i '' 's|/livekit-connection-tester/_next|/_next|g' {} \\;",
     "start": "next start",
     "lint": "next lint"
   },
