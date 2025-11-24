@@ -30,9 +30,13 @@ export async function importKey(
   usage: 'derive' | 'encrypt' = 'encrypt',
 ) {
   // https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/importKey
+  // Convert Uint8Array to ArrayBuffer to ensure BufferSource compatibility
+  const bufferSource = keyBytes instanceof Uint8Array 
+    ? new Uint8Array(keyBytes).buffer // Create a new Uint8Array to ensure we get a regular ArrayBuffer
+    : keyBytes;
   return crypto.subtle.importKey(
     'raw',
-    keyBytes,
+    bufferSource,
     algorithm,
     false,
     usage === 'derive' ? ['deriveBits', 'deriveKey'] : ['encrypt', 'decrypt'],

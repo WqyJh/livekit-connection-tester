@@ -3,6 +3,8 @@ import { RoomEvent } from '../../room/events';
 import { Checker } from './Checker';
 
 export class ReconnectCheck extends Checker {
+  static readonly checkName = 'ReconnectCheck';
+
   get description(): string {
     return 'Resuming connection after interruption';
   }

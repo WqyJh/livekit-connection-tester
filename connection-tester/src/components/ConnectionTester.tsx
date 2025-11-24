@@ -1,7 +1,8 @@
 'use client'
 
 import React, { useState, useCallback } from 'react'
-import { ConnectionCheck, CheckInfo } from '../../../src/connectionHelper/ConnectionCheck'
+import { ConnectionCheck } from '../../../src/connectionHelper/ConnectionCheck'
+import type { CheckInfo } from '../../../src/connectionHelper/checks/Checker'
 import { CheckStatus } from '../../../src/connectionHelper/checks/Checker'
 import { WebRTCCheck } from '../../../src/connectionHelper/checks/webrtc'
 import Room from '../../../src/room/Room'
@@ -55,7 +56,6 @@ const ConnectionTester: React.FC = () => {
     
     try {
       const checker = new ConnectionCheck(url, token)
-      const testResults: TestResult[] = []
       let completedTests = 0
       const totalTests = 7 // Total number of tests we'll run
 
@@ -178,13 +178,11 @@ const ConnectionTester: React.FC = () => {
         maxRetries: 0,
         e2eeEnabled: false,
         websocketTimeout: 15_000,
+        singlePeerConnection: true,
       })
 
       // Find matching TURN server from server-provided ICE servers
       let matchingTurnServer: RTCIceServer | null = null
-      const targetUrl = protocol === 'TURN/TLS' 
-        ? `turns:${serverAddress}:${port}`
-        : `turn:${serverAddress}:${port}`
 
       for (const iceServer of joinRes.iceServers) {
         for (const iceUrl of iceServer.urls) {

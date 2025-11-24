@@ -4,6 +4,8 @@ import { RoomEvent } from '../../room/events';
 import { Checker } from './Checker';
 
 export class WebRTCCheck extends Checker {
+  static readonly checkName = 'WebRTCCheck';
+
   get description(): string {
     return 'Establishing WebRTC connection';
   }
@@ -147,7 +149,7 @@ export class WebRTCCheck extends Checker {
           }
         };
 
-        if (this.room.engine.pcManager) {
+        if (this.room.engine.pcManager?.subscriber) {
           this.room.engine.pcManager.subscriber.onIceCandidateError = (ev) => {
             if (ev instanceof RTCPeerConnectionIceErrorEvent) {
               this.appendWarning(

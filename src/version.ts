@@ -1,4 +1,4 @@
-import { version as v } from '../package.json';
+import packageJson from '../package.json';
 
-export const version = v;
+export const version = packageJson.version;
 export const protocolVersion = 16;

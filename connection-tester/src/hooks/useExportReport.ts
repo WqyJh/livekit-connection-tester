@@ -1,7 +1,6 @@
 import { useCallback } from 'react'
 import html2canvas from 'html2canvas'
-import { TestResult } from '../components/ConnectionTester'
-import { CheckStatus } from 'livekit-client'
+import type { TestResult } from '../components/ConnectionTester'
 
 export const useExportReport = () => {
   const exportAsImage = useCallback(async (results: TestResult[], elementRef?: React.RefObject<HTMLDivElement>) => {

@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "src/**/*.js",
+    "src/**/*.jsx",
+    "next.config.js",
+    ".eslintrc.json"
+  ],
+  "exclude": ["node_modules", ".next", "dist"]
+}

@@ -1294,7 +1294,9 @@ export default class RTCEngine extends (EventEmitter as new () => TypedEventEmit
         return;
       }
 
-      dc.send(msg);
+      // The msg is a Uint8Array from DataPacket.toBinary() which is safe to send
+      // We use a more precise type assertion to handle the ArrayBufferView type
+      dc.send(msg as unknown as ArrayBufferView<ArrayBuffer>);
     }
 
     this.updateAndEmitDCBufferStatus(kind);
@@ -1306,7 +1308,7 @@ export default class RTCEngine extends (EventEmitter as new () => TypedEventEmit
     if (dc) {
       this.reliableMessageBuffer.popToSequence(lastMessageSeq);
       this.reliableMessageBuffer.getAll().forEach((msg) => {
-        dc.send(msg.data);
+        dc.send(msg.data as unknown as ArrayBufferView<ArrayBuffer>);
       });
     }
     this.updateAndEmitDCBufferStatus(DataPacket_Kind.RELIABLE);

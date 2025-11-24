@@ -719,7 +719,7 @@ export class SignalClient {
       if (this.useJSON) {
         await this.streamWriter.write(req.toJsonString());
       } else {
-        await this.streamWriter.write(req.toBinary());
+        await this.streamWriter.write(req.toBinary().buffer as ArrayBuffer);
       }
     } catch (e) {
       this.log.error('error sending signal message', { ...this.logContext, error: e });

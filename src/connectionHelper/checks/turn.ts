@@ -11,6 +11,8 @@ interface TURNCandidate {
 }
 
 export class TURNCheck extends Checker {
+  static readonly checkName = 'TURNCheck';
+
   get description(): string {
     return 'Can connect via TURN';
   }

@@ -2,6 +2,8 @@ import { createLocalVideoTrack } from '../../room/track/create';
 import { Checker } from './Checker';
 
 export class PublishVideoCheck extends Checker {
+  static readonly checkName = 'PublishVideoCheck';
+
   get description(): string {
     return 'Can publish video';
   }

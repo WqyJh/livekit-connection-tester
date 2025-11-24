@@ -56,7 +56,8 @@ export abstract class Checker extends (EventEmitter as new () => TypedEmitter<Ch
     super();
     this.url = url;
     this.token = token;
-    this.name = this.constructor.name;
+    // Use static checkName if available, otherwise fall back to constructor.name
+    this.name = (this.constructor as any).checkName || this.constructor.name;
     this.room = new Room(options.roomOptions);
     this.connectOptions = options.connectOptions;
     this.options = options;

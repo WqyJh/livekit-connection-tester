@@ -1,8 +1,8 @@
 'use client'
 
 import React, { useState, useRef } from 'react'
-import { CheckStatus } from 'livekit-client'
-import { TestResult } from './ConnectionTester'
+import { CheckStatus } from '../../../src/connectionHelper/checks/Checker'
+import type { TestResult } from './ConnectionTester'
 import { useExportReport } from '../hooks/useExportReport'
 
 interface TestResultsProps {

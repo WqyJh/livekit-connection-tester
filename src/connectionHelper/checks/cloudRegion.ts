@@ -11,6 +11,8 @@ export interface RegionStats {
  * Checks for connections quality to closests Cloud regions and determining the best quality
  */
 export class CloudRegionCheck extends Checker {
+  static readonly checkName = 'CloudRegionCheck';
+
   private bestStats?: RegionStats;
 
   get description(): string {

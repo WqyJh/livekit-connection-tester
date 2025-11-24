@@ -15,6 +15,8 @@ export interface ProtocolStats {
 const TEST_DURATION = 10000;
 
 export class ConnectionProtocolCheck extends Checker {
+  static readonly checkName = 'ConnectionProtocolCheck';
+
   private bestStats?: ProtocolStats;
   private allStats: { udp?: ProtocolStats; tcp?: ProtocolStats } = {};
 

@@ -3,6 +3,8 @@ import { SignalClient } from '../../api/SignalClient';
 import { Checker } from './Checker';
 
 export class WebSocketCheck extends Checker {
+  static readonly checkName = 'WebSocketCheck';
+
   get description(): string {
     return 'Connecting to signal connection via WebSocket';
   }

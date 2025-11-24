@@ -3,6 +3,8 @@ import { detectSilence } from '../../room/track/utils';
 import { Checker } from './Checker';
 
 export class PublishAudioCheck extends Checker {
+  static readonly checkName = 'PublishAudioCheck';
+
   get description(): string {
     return 'Can publish audio';
   }
