@@ -35,6 +35,9 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v4
 
+      - name: Install dependencies (Root)
+        run: npm ci
+
       - name: Install dependencies (Connection Tester)
         working-directory: connection-tester
         run: npm ci
