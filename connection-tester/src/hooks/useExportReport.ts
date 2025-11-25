@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import html2canvas from 'html2canvas'
+import html2canvas from 'html2canvas-pro'
 import type { TestResult } from '../components/ConnectionTester'
 
 export const useExportReport = () => {
